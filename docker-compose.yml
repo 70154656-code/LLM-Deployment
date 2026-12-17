@@ -1,0 +1,52 @@
+services:
+  chromadb:
+    image: chromadb/chroma:latest
+    container_name: chromadb
+    ports:
+      - "8000:8000"
+    volumes:
+      - chroma_data:/chroma/chroma
+    environment:
+      - IS_PERSISTENT=TRUE
+      - ANONYMIZED_TELEMETRY=FALSE
+
+  mlflow:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.mlflow
+    container_name: mlflow
+    ports:
+      - "5000:5000"
+      - "5001:5001"
+    volumes:
+      - mlflow_data:/mlflow/mlruns
+      - hf_cache:/root/.cache/huggingface
+    environment:
+      - MLFLOW_TRACKING_URI=sqlite:///mlflow/mlflow.db
+      - LLM_MODEL_NAME=Qwen/Qwen2.5-1.5B-Instruct
+
+  streamlit:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.streamlit
+    container_name: streamlit-app
+    ports:
+      - "8501:8501"
+      - "8002:8002"
+    depends_on:
+      - chromadb
+      - mlflow
+    volumes:
+      - hf_cache:/root/.cache/huggingface
+    environment:
+      - CHROMA_HOST=chromadb
+      - CHROMA_PORT=8000
+      - CHROMA_COLLECTION=realestate_docs
+      - EMBED_MODEL=all-MiniLM-L6-v2
+      - LLM_MODEL_NAME=Qwen/Qwen2.5-1.5B-Instruct
+      - METRICS_PORT=8002
+
+volumes:
+  chroma_data:
+  mlflow_data:
+  hf_cache:
