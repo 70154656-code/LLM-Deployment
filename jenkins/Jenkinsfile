@@ -1,0 +1,57 @@
+pipeline {
+    agent any
+
+    environment {
+        PROJECT_DIR = "${env.WORKSPACE}"
+        IMAGE_STREAMLIT = "70154656-code/llm-deployment-streamlit"
+        IMAGE_MLFLOW = "70154656-code/llm-deployment-mlflow"
+        IMAGE_TAG = "${env.BUILD_NUMBER ?: 'latest'}"
+    }
+
+    stages {
+        stage('Checkout & Validate') {
+            steps {
+                sh '''
+                    set -e
+                    ls -la
+                    python3 -m py_compile app/ingest.py app/rag_pipeline.py app/streamlit_app.py mlflow/register_model.py
+                    docker compose config --quiet
+                '''
+            }
+        }
+
+        stage('Build Docker Images') {
+            steps {
+                sh '''
+                    set -e
+                    docker build -f docker/Dockerfile.streamlit -t ${IMAGE_STREAMLIT}:${IMAGE_TAG} -t ${IMAGE_STREAMLIT}:latest .
+                    docker build -f docker/Dockerfile.mlflow -t ${IMAGE_MLFLOW}:${IMAGE_TAG} -t ${IMAGE_MLFLOW}:latest .
+                '''
+            }
+        }
+
+        stage('Deploy Stack') {
+            steps {
+                sh '''
+                    set -e
+                    if command -v minikube >/dev/null 2>&1 && minikube status >/dev/null 2>&1; then
+                        minikube image load ${IMAGE_STREAMLIT}:${IMAGE_TAG} || true
+                        minikube image load ${IMAGE_MLFLOW}:${IMAGE_TAG} || true
+                        kubectl apply -f k8s/
+                    else
+                        docker compose up -d --build
+                    fi
+                '''
+            }
+        }
+    }
+
+    post {
+        success {
+            echo "Pipeline succeeded for build ${IMAGE_TAG}."
+        }
+        failure {
+            echo "Pipeline failed. Check console log above for details."
+        }
+    }
+}

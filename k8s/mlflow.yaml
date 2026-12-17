@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mlflow
+  labels:
+    app: mlflow
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mlflow
+  template:
+    metadata:
+      labels:
+        app: mlflow
+    spec:
+      containers:
+        - name: mlflow
+          image: 70154656-code/llm-deployment-mlflow:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5000
+            - containerPort: 5001
+          env:
+            - name: MLFLOW_TRACKING_URI
+              value: "sqlite:///mlflow/mlflow.db"
+            - name: LLM_MODEL_NAME
+              value: "Qwen/Qwen2.5-1.5B-Instruct"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mlflow
+spec:
+  selector:
+    app: mlflow
+  ports:
+    - name: tracking
+      protocol: TCP
+      port: 5000
+      targetPort: 5000
+    - name: serving
+      protocol: TCP
+      port: 5001
+      targetPort: 5001
