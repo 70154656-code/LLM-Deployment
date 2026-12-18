@@ -106,7 +106,7 @@ class RealEstateRAGPipeline:
         with torch.no_grad():
             outputs = self._model.generate(
                 **inputs,
-                max_new_tokens=256,
+                max_new_tokens=64,
                 temperature=0.1,
                 do_sample=False,
                 pad_token_id=self._tokenizer.eos_token_id,

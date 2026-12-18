@@ -1,0 +1,30 @@
+{
+  "title": "LLM-Deployment RAG & Serving Overview",
+  "uid": "llm-deployment-rag",
+  "schemaVersion": 39,
+  "version": 1,
+  "panels": [
+    {
+      "id": 1,
+      "title": "Prometheus Target Scrape Up",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "up",
+          "legendFormat": "{{job}} - {{instance}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Request Rate (if exported)",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "rate(http_requests_total[5m])",
+          "legendFormat": "{{job}}"
+        }
+      ]
+    }
+  ]
+}

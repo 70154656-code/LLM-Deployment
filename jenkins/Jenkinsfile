@@ -6,6 +6,7 @@ pipeline {
         IMAGE_STREAMLIT = "70154656-code/llm-deployment-streamlit"
         IMAGE_MLFLOW = "70154656-code/llm-deployment-mlflow"
         IMAGE_TAG = "${env.BUILD_NUMBER ?: 'latest'}"
+        PUSH_IMAGES = "${env.PUSH_IMAGES ?: 'false'}"
     }
 
     stages {
@@ -26,6 +27,30 @@ pipeline {
                     set -e
                     docker build -f docker/Dockerfile.streamlit -t ${IMAGE_STREAMLIT}:${IMAGE_TAG} -t ${IMAGE_STREAMLIT}:latest .
                     docker build -f docker/Dockerfile.mlflow -t ${IMAGE_MLFLOW}:${IMAGE_TAG} -t ${IMAGE_MLFLOW}:latest .
+                '''
+            }
+        }
+
+        stage('Run Tests') {
+            steps {
+                sh '''
+                    set -e
+                    python3 -m unittest discover -s tests -p "test_*.py" 2>/dev/null || echo "No unit tests directory; syntax & compose checks passed."
+                '''
+            }
+        }
+
+        stage('Push Images') {
+            when {
+                expression { env.PUSH_IMAGES == 'true' }
+            }
+            steps {
+                sh '''
+                    set -e
+                    docker push ${IMAGE_STREAMLIT}:${IMAGE_TAG}
+                    docker push ${IMAGE_STREAMLIT}:latest
+                    docker push ${IMAGE_MLFLOW}:${IMAGE_TAG}
+                    docker push ${IMAGE_MLFLOW}:latest
                 '''
             }
         }

@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: llm-deployment-config
+data:
+  CHROMA_HOST: "chromadb"
+  CHROMA_PORT: "8000"
+  CHROMA_COLLECTION: "realestate_docs"
+  LLM_MODEL_NAME: "Qwen/Qwen2.5-1.5B-Instruct"
+  MLFLOW_TRACKING_URI: "http://mlflow:5000"
