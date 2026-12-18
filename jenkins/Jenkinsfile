@@ -69,6 +69,41 @@ pipeline {
                 '''
             }
         }
+    stage('Ingest & Verify ChromaDB') {
+        steps {
+            sh '''
+                set -e
+                docker exec streamlit-app python3 /app/ingest.py
+                docker exec streamlit-app python3 -c '
+import chromadb
+client = chromadb.HttpClient(host="chromadb", port=8000)
+cols = [(c.name, c.count()) for c in client.list_collections()]
+print("Collections:", cols)
+assert any(name == "realestate_docs" and count > 0 for name, count in cols), "realestate_docs is empty"
+'
+            '''
+        }
+    }
+
+    stage('Register MLflow Model') {
+        steps {
+            sh '''
+                set -e
+                docker exec -e MLFLOW_TRACKING_URI=http://127.0.0.1:5000 mlflow python3 /mlflow/register_model.py
+            '''
+        }
+    }
+
+    stage('Smoke Test Services') {
+        steps {
+            sh '''
+                set -e
+                curl -fsS http://127.0.0.1:8501/ > /dev/null
+                curl -fsS http://127.0.0.1:5000/ > /dev/null
+                docker ps --format "table {{.Names}}\t{{.Image}}\t{{.Status}}\t{{.Ports}}"
+            '''
+        }
+    }
     }
 
     post {
