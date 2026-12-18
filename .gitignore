@@ -3,3 +3,7 @@ __pycache__/
 .venv/
 tmp/
 .pytest_cache/
+
+chroma_db/
+mlflow.db
+mlruns/
