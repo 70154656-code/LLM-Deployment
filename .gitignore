@@ -1,9 +1,8 @@
 __pycache__/
-*.py[cod]
-.venv/
-tmp/
-.pytest_cache/
-
-chroma_db/
-mlflow.db
+*.pyc
+*.bak
+*.bak2
 mlruns/
+*.db
+models/
+.env

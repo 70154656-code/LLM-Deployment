@@ -16,7 +16,14 @@ class QwenRealEstateWrapper(mlflow.pyfunc.PythonModel):
 
         dtype = torch.float16 if torch.cuda.is_available() else torch.float32
         self.tokenizer = AutoTokenizer.from_pretrained(self.model_name)
-        self.model = AutoModelForCausalLM.from_pretrained(self.model_name, torch_dtype=dtype)
+        self.model = AutoModelForCausalLM.from_pretrained(
+            self.model_name, torch_dtype=dtype, low_cpu_mem_usage=True
+        )
+        if not torch.cuda.is_available():
+            from torch.ao.quantization import quantize_dynamic
+            self.model = quantize_dynamic(self.model, {torch.nn.Linear}, dtype=torch.qint8)
+            import gc
+            gc.collect()
         if torch.cuda.is_available():
             self.model = self.model.to("cuda")
         self.model.eval()

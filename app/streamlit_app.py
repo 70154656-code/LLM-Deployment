@@ -7,13 +7,18 @@ from rag_pipeline import RealEstateRAGPipeline
 st.set_page_config(page_title="Real Estate LLM Assistant", layout="wide")
 
 
-@st.cache_resource
+_METRICS_STARTED = False
+
 def init_metrics_server():
+    global _METRICS_STARTED
     metrics_port = int(os.getenv("METRICS_PORT", "8002"))
+    if _METRICS_STARTED:
+        return metrics_port
     try:
         start_http_server(metrics_port)
-    except OSError:
-        pass
+        _METRICS_STARTED = True
+    except OSError as exc:
+        print(f"[metrics] failed to bind port {metrics_port}: {exc}", flush=True)
     return metrics_port
 
 

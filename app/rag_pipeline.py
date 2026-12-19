@@ -89,7 +89,7 @@ class RealEstateRAGPipeline:
     def _generate_via_mlflow(self, prompt: str) -> str:
         payload = {
             "inputs": [prompt],
-            "params": {"max_new_tokens": 256, "temperature": 0.1},
+            "params": {"max_new_tokens": 96, "temperature": 0.1},
         }
         resp = requests.post(self.mlflow_serve_url, json=payload, timeout=120)
         resp.raise_for_status()
@@ -106,8 +106,7 @@ class RealEstateRAGPipeline:
         with torch.no_grad():
             outputs = self._model.generate(
                 **inputs,
-                max_new_tokens=64,
-                temperature=0.1,
+                max_new_tokens=96,
                 do_sample=False,
                 pad_token_id=self._tokenizer.eos_token_id,
             )

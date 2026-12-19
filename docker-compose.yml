@@ -1,53 +1,86 @@
 services:
   chromadb:
     image: chromadb/chroma:latest
-    container_name: chromadb
+    environment:
+      IS_PERSISTENT: "TRUE"
+      ANONYMIZED_TELEMETRY: "FALSE"
+    volumes:
+      - chroma-data:/data
     ports:
       - "8000:8000"
-    volumes:
-      - chroma_data:/data
-    environment:
-      - IS_PERSISTENT=TRUE
-      - ANONYMIZED_TELEMETRY=FALSE
 
   mlflow:
     build:
       context: .
       dockerfile: docker/Dockerfile.mlflow
-    container_name: mlflow
+    image: 70154656-code/llm-deployment-mlflow:latest
+    command: >
+      mlflow server
+      --backend-store-uri sqlite:////mlflow/mlruns/mlflow.db
+      --artifacts-destination /mlflow/mlruns/artifacts
+      --serve-artifacts
+      --host 0.0.0.0 --port 5000 --workers 1
+      --allowed-hosts "mlflow,mlflow:5000,localhost,localhost:5000,127.0.0.1,127.0.0.1:5000"
+    volumes:
+      - mlflow-data:/mlflow/mlruns
+      - ${HOME}/models:/models:ro
     ports:
       - "5000:5000"
-      - "5001:5001"
-    volumes:
-      - mlflow_data:/mlflow/mlruns
-      - hf_cache:/root/.cache/huggingface
-    environment:
-      - MLFLOW_TRACKING_URI=sqlite:////mlflow/mlruns/mlflow.db
-      - LLM_MODEL_NAME=Qwen/Qwen2.5-1.5B-Instruct
 
-  streamlit:
+  mlflow-serving:
+    profiles: ["serving"]
+    image: 70154656-code/llm-deployment-mlflow:latest
+    command: mlflow models serve -m models:/qwen-1.5b-realestate/2 --host 0.0.0.0 --port 5001 --env-manager local
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      MLFLOW_SCORING_SERVER_REQUEST_TIMEOUT: "900"
+      GIT_PYTHON_REFRESH: quiet
+    volumes:
+      - ${HOME}/models:/models:ro
+    depends_on:
+      - mlflow
+    ports:
+      - "5001:5001"
+
+  streamlit-app:
     build:
       context: .
       dockerfile: docker/Dockerfile.streamlit
-    container_name: streamlit-app
+    image: 70154656-code/llm-deployment-streamlit:latest
+    environment:
+      CHROMA_HOST: chromadb
+      CHROMA_PORT: "8000"
+      CHROMA_COLLECTION: realestate_docs
+      EMBED_MODEL: all-MiniLM-L6-v2
+      LLM_MODEL_NAME: /models/qwen2.5-1.5b
+      METRICS_PORT: "8002"
+    volumes:
+      - ${HOME}/models:/models:ro
+    depends_on:
+      - chromadb
     ports:
       - "8501:8501"
       - "8002:8002"
-    depends_on:
-      - chromadb
-      - mlflow
+
+  prometheus:
+    image: prom/prometheus:latest
     volumes:
-      - hf_cache:/root/.cache/huggingface
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+
+  grafana:
+    image: grafana/grafana:latest
     environment:
-      - CHROMA_HOST=chromadb
-      - CHROMA_PORT=8000
-      - CHROMA_COLLECTION=realestate_docs
-      - EMBED_MODEL=all-MiniLM-L6-v2
-      - LLM_MODEL_NAME=Qwen/Qwen2.5-1.5B-Instruct
-      - METRICS_PORT=8002
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin123}
+    volumes:
+      - ./monitoring/grafana-datasource.yml:/etc/grafana/provisioning/datasources/datasource.yml:ro
+    depends_on:
+      - prometheus
+    ports:
+      - "3000:3000"
 
 volumes:
-  mlflow_db:
-  chroma_data:
-  mlflow_data:
-  hf_cache:
+  chroma-data:
+  mlflow-data:

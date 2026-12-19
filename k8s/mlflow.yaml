@@ -18,6 +18,21 @@ spec:
         - name: mlflow
           image: 70154656-code/llm-deployment-mlflow:latest
           imagePullPolicy: IfNotPresent
+          command: ["mlflow", "server"]
+          args:
+            - "--backend-store-uri"
+            - "sqlite:////mlflow/mlruns/mlflow.db"
+            - "--artifacts-destination"
+            - "/mlflow/mlruns/artifacts"
+            - "--serve-artifacts"
+            - "--host"
+            - "0.0.0.0"
+            - "--port"
+            - "5000"
+            - "--workers"
+            - "1"
+            - "--allowed-hosts"
+            - "mlflow,mlflow:5000,mlflow.default.svc.cluster.local,mlflow.default.svc.cluster.local:5000,localhost,localhost:5000,127.0.0.1,127.0.0.1:5000"
           ports:
             - containerPort: 5000
             - containerPort: 5001
@@ -25,7 +40,22 @@ spec:
             - name: MLFLOW_TRACKING_URI
               value: "sqlite:////mlflow/mlruns/mlflow.db"
             - name: LLM_MODEL_NAME
-              value: "Qwen/Qwen2.5-1.5B-Instruct"
+              value: "/models/qwen2.5-1.5b"
+          volumeMounts:
+            - name: models
+              mountPath: /models
+              readOnly: true
+            - name: mlflow-data
+              mountPath: /mlflow/mlruns
+      volumes:
+        - name: models
+          hostPath:
+            path: /models
+            type: Directory
+        - name: mlflow-data
+          hostPath:
+            path: /mlflow-data
+            type: DirectoryOrCreate
 ---
 apiVersion: v1
 kind: Service

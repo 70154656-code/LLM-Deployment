@@ -1,0 +1,75 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mlflow-serving
+  labels:
+    app: mlflow-serving
+spec:
+  replicas: 0
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: mlflow-serving
+  template:
+    metadata:
+      labels:
+        app: mlflow-serving
+    spec:
+      containers:
+        - name: mlflow-serving
+          image: 70154656-code/llm-deployment-mlflow:latest
+          imagePullPolicy: IfNotPresent
+          command: ["mlflow", "models", "serve"]
+          args:
+            - "-m"
+            - "models:/qwen-1.5b-realestate/2"
+            - "--host"
+            - "0.0.0.0"
+            - "--port"
+            - "5001"
+            - "--env-manager"
+            - "local"
+          resources:
+            requests:
+              memory: "3Gi"
+            limits:
+              memory: "8Gi"
+          readinessProbe:
+            httpGet:
+              path: /ping
+              port: 5001
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            failureThreshold: 90
+          ports:
+            - containerPort: 5001
+          env:
+            - name: MLFLOW_TRACKING_URI
+              value: "http://mlflow:5000"
+            - name: GIT_PYTHON_REFRESH
+              value: "quiet"
+            - name: MLFLOW_SCORING_SERVER_REQUEST_TIMEOUT
+              value: "900"
+          volumeMounts:
+            - name: models
+              mountPath: /models
+              readOnly: true
+      volumes:
+        - name: models
+          hostPath:
+            path: /models
+            type: Directory
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mlflow-serving
+spec:
+  selector:
+    app: mlflow-serving
+  ports:
+    - name: serving
+      protocol: TCP
+      port: 5001
+      targetPort: 5001

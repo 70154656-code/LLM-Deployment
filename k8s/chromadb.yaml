@@ -24,6 +24,14 @@ spec:
               value: "TRUE"
             - name: ANONYMIZED_TELEMETRY
               value: "FALSE"
+          volumeMounts:
+            - name: chroma-data
+              mountPath: /data
+      volumes:
+        - name: chroma-data
+          hostPath:
+            path: /chroma-data
+            type: DirectoryOrCreate
 ---
 apiVersion: v1
 kind: Service

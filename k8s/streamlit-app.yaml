@@ -5,7 +5,7 @@ metadata:
   labels:
     app: streamlit-app
 spec:
-  replicas: 2
+  replicas: 1
   selector:
     matchLabels:
       app: streamlit-app
@@ -31,9 +31,18 @@ spec:
             - name: EMBED_MODEL
               value: "all-MiniLM-L6-v2"
             - name: LLM_MODEL_NAME
-              value: "Qwen/Qwen2.5-1.5B-Instruct"
+              value: "/models/qwen2.5-1.5b"
             - name: METRICS_PORT
               value: "8002"
+          volumeMounts:
+            - name: models
+              mountPath: /models
+              readOnly: true
+      volumes:
+        - name: models
+          hostPath:
+            path: /models
+            type: Directory
 ---
 apiVersion: v1
 kind: Service

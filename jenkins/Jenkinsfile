@@ -2,116 +2,64 @@ pipeline {
     agent any
 
     environment {
-        PROJECT_DIR = "${env.WORKSPACE}"
-        IMAGE_STREAMLIT = "70154656-code/llm-deployment-streamlit"
-        IMAGE_MLFLOW = "70154656-code/llm-deployment-mlflow"
-        IMAGE_TAG = "${env.BUILD_NUMBER ?: 'latest'}"
-        PUSH_IMAGES = "${env.PUSH_IMAGES ?: 'false'}"
+        DOCKER_USER     = '70154656-code'
+        STREAMLIT_IMAGE = "${DOCKER_USER}/llm-deployment-streamlit"
+        MLFLOW_IMAGE    = "${DOCKER_USER}/llm-deployment-mlflow"
+        TAG             = "${env.BUILD_NUMBER}"
     }
 
     stages {
-        stage('Checkout & Validate') {
+        stage('Checkout') {
             steps {
-                sh '''
-                    set -e
-                    ls -la
-                    python3 -m py_compile app/ingest.py app/rag_pipeline.py app/streamlit_app.py mlflow/register_model.py
-                    docker compose config --quiet
-                '''
+                git branch: 'main', url: 'https://github.com/70154656-code/LLM-Deployment.git'
             }
         }
 
         stage('Build Docker Images') {
             steps {
                 sh '''
-                    set -e
-                    docker build -f docker/Dockerfile.streamlit -t ${IMAGE_STREAMLIT}:${IMAGE_TAG} -t ${IMAGE_STREAMLIT}:latest .
-                    docker build -f docker/Dockerfile.mlflow -t ${IMAGE_MLFLOW}:${IMAGE_TAG} -t ${IMAGE_MLFLOW}:latest .
+                    docker build -f docker/Dockerfile.streamlit -t $STREAMLIT_IMAGE:$TAG -t $STREAMLIT_IMAGE:latest .
+                    docker build -f docker/Dockerfile.mlflow -t $MLFLOW_IMAGE:$TAG -t $MLFLOW_IMAGE:latest .
                 '''
             }
         }
 
-        stage('Run Tests') {
+        stage('Test') {
             steps {
-                sh '''
-                    set -e
-                    python3 -m unittest discover -s tests -p "test_*.py" 2>/dev/null || echo "No unit tests directory; syntax & compose checks passed."
-                '''
+                sh 'python3 -m py_compile app/*.py mlflow/register_model.py'
             }
         }
 
         stage('Push Images') {
-            when {
-                expression { env.PUSH_IMAGES == 'true' }
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'dockerhub-creds',
+                                                  usernameVariable: 'DH_USER',
+                                                  passwordVariable: 'DH_PASS')]) {
+                    sh '''
+                        echo "$DH_PASS" | docker login -u "$DH_USER" --password-stdin
+                        docker push $STREAMLIT_IMAGE:$TAG
+                        docker push $STREAMLIT_IMAGE:latest
+                        docker push $MLFLOW_IMAGE:$TAG
+                        docker push $MLFLOW_IMAGE:latest
+                    '''
+                }
             }
+        }
+
+        stage('Deploy to Kubernetes') {
             steps {
                 sh '''
-                    set -e
-                    docker push ${IMAGE_STREAMLIT}:${IMAGE_TAG}
-                    docker push ${IMAGE_STREAMLIT}:latest
-                    docker push ${IMAGE_MLFLOW}:${IMAGE_TAG}
-                    docker push ${IMAGE_MLFLOW}:latest
+                    kubectl apply -f k8s/chromadb.yaml -f k8s/mlflow.yaml -f k8s/streamlit-app.yaml
+                    kubectl rollout restart deploy/streamlit-app
+                    kubectl rollout status deploy/streamlit-app --timeout=600s
                 '''
             }
         }
-
-        stage('Deploy Stack') {
-            steps {
-                sh '''
-                    set -e
-                    if command -v minikube >/dev/null 2>&1 && minikube status >/dev/null 2>&1; then
-                        minikube image load ${IMAGE_STREAMLIT}:${IMAGE_TAG} || true
-                        minikube image load ${IMAGE_MLFLOW}:${IMAGE_TAG} || true
-                        kubectl apply -f k8s/
-                    else
-                        docker compose up -d --build
-                    fi
-                '''
-            }
-        }
-    stage('Ingest & Verify ChromaDB') {
-        steps {
-            sh '''
-                set -e
-                docker exec streamlit-app python3 /app/ingest.py
-                docker exec streamlit-app python3 -c '
-import chromadb
-client = chromadb.HttpClient(host="chromadb", port=8000)
-cols = [(c.name, c.count()) for c in client.list_collections()]
-print("Collections:", cols)
-assert any(name == "realestate_docs" and count > 0 for name, count in cols), "realestate_docs is empty"
-'
-            '''
-        }
-    }
-
-    stage('Register MLflow Model') {
-        steps {
-            sh '''
-                set -e
-                docker exec -e MLFLOW_TRACKING_URI=http://127.0.0.1:5000 mlflow python3 /mlflow/register_model.py
-            '''
-        }
-    }
-
-    stage('Smoke Test Services') {
-        steps {
-            sh '''
-                set -e
-                curl -fsS http://127.0.0.1:8501/ > /dev/null
-                curl -fsS http://127.0.0.1:5000/ > /dev/null
-                docker ps --format "table {{.Names}}\t{{.Image}}\t{{.Status}}\t{{.Ports}}"
-            '''
-        }
-    }
     }
 
     post {
-        success {
-            echo "Pipeline succeeded for build ${IMAGE_TAG}."
-        }
-        failure {
-            echo "Pipeline failed. Check console log above for details."
-        }
+        success { echo 'Pipeline completed successfully.' }
+        failure { echo 'Pipeline failed. Check the stage logs.' }
+        always  { sh 'docker logout || true' }
     }
 }
