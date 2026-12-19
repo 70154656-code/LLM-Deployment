@@ -16,7 +16,7 @@ spec:
     spec:
       containers:
         - name: streamlit-app
-          image: 70154656-code/llm-deployment-streamlit:latest
+          image: 70154656code/llm-deployment-streamlit:latest
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8501

@@ -2,7 +2,7 @@ pipeline {
     agent any
 
     environment {
-        DOCKER_USER     = '70154656-code'
+        DOCKER_USER     = '70154656code'
         STREAMLIT_IMAGE = "${DOCKER_USER}/llm-deployment-streamlit"
         MLFLOW_IMAGE    = "${DOCKER_USER}/llm-deployment-mlflow"
         TAG             = "${env.BUILD_NUMBER}"

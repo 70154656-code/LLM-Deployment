@@ -13,7 +13,7 @@ services:
     build:
       context: .
       dockerfile: docker/Dockerfile.mlflow
-    image: 70154656-code/llm-deployment-mlflow:latest
+    image: 70154656code/llm-deployment-mlflow:latest
     command: >
       mlflow server
       --backend-store-uri sqlite:////mlflow/mlruns/mlflow.db
@@ -29,7 +29,7 @@ services:
 
   mlflow-serving:
     profiles: ["serving"]
-    image: 70154656-code/llm-deployment-mlflow:latest
+    image: 70154656code/llm-deployment-mlflow:latest
     command: mlflow models serve -m models:/qwen-1.5b-realestate/2 --host 0.0.0.0 --port 5001 --env-manager local
     environment:
       MLFLOW_TRACKING_URI: http://mlflow:5000
@@ -46,7 +46,7 @@ services:
     build:
       context: .
       dockerfile: docker/Dockerfile.streamlit
-    image: 70154656-code/llm-deployment-streamlit:latest
+    image: 70154656code/llm-deployment-streamlit:latest
     environment:
       CHROMA_HOST: chromadb
       CHROMA_PORT: "8000"

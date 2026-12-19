@@ -16,7 +16,7 @@ spec:
     spec:
       containers:
         - name: mlflow
-          image: 70154656-code/llm-deployment-mlflow:latest
+          image: 70154656code/llm-deployment-mlflow:latest
           imagePullPolicy: IfNotPresent
           command: ["mlflow", "server"]
           args:
