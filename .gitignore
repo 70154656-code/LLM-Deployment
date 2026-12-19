@@ -6,3 +6,4 @@ mlruns/
 *.db
 models/
 .env
+chroma_db/
